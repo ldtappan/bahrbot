@@ -852,7 +852,7 @@ const FeedbackUI = {
       div.className = 'fb-log-item';
       const label = item.rating === 'up' ? '👍 Helpful' : item.rating === 'down' ? '👎 Needs Work' : '📝 Note';
       const time = new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      div.textContent = `[${time}] ${label}${item.question ? ` — Q: "${item.question}"` : ''}${item.note ? ` \vert{} Note: ${item.note}` : ''}`;
+      div.textContent = `[${time}] ${label}${item.question ? ` — Q: "${item.question}"` : ''}${item.note ? ` | Note: ${item.note}` : ''}`;
       container.appendChild(div);
     });
   }
@@ -922,7 +922,121 @@ const ChatUI = {
       };
 
       noteSave.onclick = () => {
-        FeedbackStore.add})();
+        FeedbackStore.add({
+          type: 'response',
+          rating: selectedRating || 'down',
+          question: relatedQuestion,
+          note: noteInput.value.trim()
+        });
+        noteBox.classList.remove('open');
+        bar.querySelector('span').textContent = 'Feedback saved — thank you!';
+      };
+
+      bar.append(btnUp, btnDown);
+      wrap.append(bar, noteBox);
+    }
+
+    document.getElementById('msgs').appendChild(wrap);
+    wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  },
+
+  renderSources(sources) {
+    const sl = document.getElementById('src-list');
+    sl.innerHTML = '';
+    if (!sources || !sources.length) {
+      const empty = document.createElement('div');
+      empty.className = 'src-empty';
+      empty.textContent = 'No sources cited for this response.';
+      sl.appendChild(empty);
+      return;
+    }
+
+    sources.forEach(s => {
+      const card = document.createElement('div');
+      card.className = 'src-card';
+
+      const tagRow = document.createElement('div');
+      const tag = document.createElement('span');
+      tag.className = `src-tag tag-${s.type || 'procedure'}`;
+      tag.textContent = s.type || 'procedure';
+      tagRow.appendChild(tag);
+
+      if (s.equipment_tag) {
+        const eq = document.createElement('span');
+        eq.className = 'src-eq';
+        eq.textContent = s.equipment_tag;
+        tagRow.appendChild(eq);
+      }
+      card.appendChild(tagRow);
+
+      const docEl = document.createElement('div');
+      docEl.className = 'src-doc';
+      docEl.textContent = s.doc || '';
+      card.appendChild(docEl);
+
+      if (s.folder) {
+        const folderEl = document.createElement('div');
+        folderEl.className = 'src-folder';
+        folderEl.textContent = s.folder;
+        card.appendChild(folderEl);
+      }
+
+      if (s.created) {
+        const createdEl = document.createElement('div');
+        createdEl.className = 'src-created';
+        createdEl.textContent = `Created: ${s.created}`;
+        card.appendChild(createdEl);
+      }
+
+      sl.appendChild(card);
+    });
+  },
+
+  async send() {
+    const qi = document.getElementById('qi');
+    const text = qi.value.trim();
+    if (!text) return;
+
+    qi.value = '';
+    document.getElementById('chips').style.display = 'none';
+    this.addUserMessage(text);
+
+    const result = await queryBahrBot(text);
+    this.addBotMessage(result.answer, text);
+    this.renderSources(result.sources);
+  }
+};
+
+/**
+ * ============================================================================
+ * 6. INITIALIZATION
+ * ============================================================================
+ */
+(function init() {
+  FeedbackUI.updateCount();
+
+  document.getElementById('qi').addEventListener('keydown', e => {
+    if (e.key === 'Enter') ChatUI.send();
+  });
+
+  const chips = document.getElementById('chips');
+  SUGGESTED_QUESTIONS.forEach(q => {
+    const c = document.createElement('span');
+    c.className = 'chip';
+    c.textContent = q;
+    c.onclick = () => {
+      document.getElementById('qi').value = q;
+      ChatUI.send();
+    };
+    chips.appendChild(c);
+  });
+
+  ChatUI.addBotMessage(
+    "Hello. I'm BahrBot — Bahr Brothers Manufacturing's safety and training assistant.\n\n" +
+    "I'm currently running in keyless Test Mode with LOTO procedures (GRDC-1, GRDC-2, SB-1, SB-2), the Shakeout PPE assessment, the Emergency Action Program, authorized LOTO personnel, and OSHA regulatory references.\n\n" +
+    "Ask a question or click a suggestion below. Use 👍 / 👎 on any answer to log test feedback."
+  );
+})();
 </script>
 </body>
 </html>
